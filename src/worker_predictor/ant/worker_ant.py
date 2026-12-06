@@ -8,7 +8,8 @@ from pint import UnitRegistry
 from pylimer_tools.generate_network import prepare_structure_generation
 from pylimer_tools.io.bead_spring_parameter_provider import (
     Parameters, get_gaussian_parameters_for_polymer)
-from pylimer_tools_cpp import (MCUniverseGenerator,
+from pylimer_tools_cpp import (EntanglementMode, MCUniverseGenerator,
+                               MEHPLinearSolverConfig,
                                StructureSimplificationMode)
 
 crosslink_type = 2
@@ -117,9 +118,13 @@ def analyse_network(
     volume = universe_generator.get_box().get_volume()
 
     # Run force balance in phantom mode
-    force_balance_phantom = universe_generator.get_force_balance2()
-    force_balance_phantom.run_force_relaxation(
-        simplification_mode=StructureSimplificationMode.NO_SIMPLIFICATION,
+    force_balance_phantom = universe_generator.get_mehp_simulator(
+        entanglement_mode=EntanglementMode.NONE,
+    )
+    force_balance_phantom.run(
+        MEHPLinearSolverConfig(
+            simplification_mode=StructureSimplificationMode.NO_SIMPLIFICATION,
+        )
     )
     g_phantom = (
         gamma_conversion_factor
@@ -136,7 +141,7 @@ def analyse_network(
     )
 
     if int(n_entanglements) > 0:
-        force_balance_base = universe_generator.get_force_balance2(
+        force_balance_base = universe_generator.get_mehp_simulator(
             nr_of_entanglements_to_sample=int(n_entanglements),
             upper_cutoff=sampling_cutoff.to(
                 parameters.get("distance_units")
@@ -145,17 +150,22 @@ def analyse_network(
             minimum_nr_of_entanglements=int(math.floor(n_entanglements * 0.95)),
             same_strand_cutoff=same_strand_cutoff,
             seed="",
-            entanglements_as_springs=False,
+            entanglement_mode=EntanglementMode.MERGED_LINKS,
             crosslinker_type=crosslink_type,
         )
     else:
-        force_balance_base = universe_generator.get_force_balance2()
+        force_balance_base = universe_generator.get_mehp_simulator(
+            entanglement_mode=EntanglementMode.NONE,
+            crosslinker_type=crosslink_type,
+        )
 
-    assert force_balance_base.validate_network()
+    force_balance_base.validate_network()
     print("Network valid before starting relaxation.")
 
-    force_balance_base.run_force_relaxation(
-        simplification_mode=StructureSimplificationMode.INACTIVE_THEN_X2F
+    force_balance_base.run(
+        MEHPLinearSolverConfig(
+            simplification_mode=StructureSimplificationMode.INACTIVE_THEN_X2F,
+        )
     )
 
     g_ant = (

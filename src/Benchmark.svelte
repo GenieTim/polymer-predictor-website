@@ -30,7 +30,12 @@ import numpy as np
 from pint import UnitRegistry
 from pylimer_tools.generate_network import prepare_structure_generation
 from pylimer_tools.io.bead_spring_parameter_provider import get_gaussian_parameters_for_polymer
-from pylimer_tools_cpp import SLESolver, StructureSimplificationMode
+from pylimer_tools_cpp import (
+    EntanglementMode,
+    MEHPLinearSolverConfig,
+    SLESolver,
+    StructureSimplificationMode,
+)
 
 ureg = UnitRegistry()
 params = get_gaussian_parameters_for_polymer("PDMS", ureg=ureg)
@@ -84,21 +89,25 @@ for simp_name, simp_mode in configs:
         try:
             t0 = time.perf_counter()
             if n_entanglements > 0:
-                fb = universe_gen.get_force_balance2(
+                fb = universe_gen.get_mehp_simulator(
                     nr_of_entanglements_to_sample=n_entanglements,
                     upper_cutoff=cutoff_mag,
                     lower_cutoff=0.0,
                     minimum_nr_of_entanglements=int(math.floor(n_entanglements * 0.95)),
                     same_strand_cutoff=0.0,
                     seed="bench_seed",
-                    entanglements_as_springs=False,
+                    entanglement_mode=EntanglementMode.MERGED_LINKS,
                     crosslinker_type=2,
                 )
             else:
-                fb = universe_gen.get_force_balance2()
-            fb.run_force_relaxation(
-                simplification_mode=simp_mode,
-                sle_solver=solver_enum,
+                fb = universe_gen.get_mehp_simulator(
+                    entanglement_mode=EntanglementMode.NONE,
+                )
+            fb.run(
+                MEHPLinearSolverConfig(
+                    solver=solver_enum,
+                    simplification_mode=simp_mode,
+                )
             )
             g_val = float(gamma_conv * np.sum(fb.get_gamma_factors(r02_slope_mag)) / volume)
             dt_ms = (time.perf_counter() - t0) * 1000.0
@@ -156,7 +165,7 @@ json.dumps(rows)
 </script>
 
 <main class="container py-4">
-  <h1 class="mb-3">Pyodide &amp; MEHPForceBalance2 Benchmark</h1>
+  <h1 class="mb-3">Pyodide &amp; MEHPSimulator Benchmark</h1>
 
   <section class="card p-3 mb-4">
     <h2 class="h5">1. Worker Pool Startup Latency</h2>
@@ -195,7 +204,7 @@ json.dumps(rows)
   </section>
 
   <section class="card p-3">
-    <h2 class="h5">2. MEHPForceBalance2 Solver Benchmark (WASM)</h2>
+    <h2 class="h5">2. MEHPSimulator Solver Benchmark (WASM)</h2>
     <div class="d-flex align-items-center gap-2 mb-3">
       <label class="form-label mb-0" for="n-chains">Chains:</label>
       <input
