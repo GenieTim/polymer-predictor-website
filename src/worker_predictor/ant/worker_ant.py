@@ -74,6 +74,24 @@ def predict_ant_results(prediction_input: dict) -> dict:
     Compute ANT data for given parameters.
     """
     prediction_input = parse_quantities_from_js(prediction_input)
+    max_n_beads = 2e6
+
+    # scale system down if too large for browser memory
+    n_total_beads = prediction_input["n_beads_total"]
+    if n_total_beads > max_n_beads:
+        scale_factor = max_n_beads / n_total_beads
+        prediction_input["n_bifunctional_chains"] = int(
+            prediction_input["n_bifunctional_chains"] * scale_factor
+        )
+        prediction_input["n_monofunctional_chains"] = int(
+            prediction_input["n_monofunctional_chains"] * scale_factor
+        )
+        prediction_input["n_zerofunctional_chains"] = int(
+            prediction_input["n_zerofunctional_chains"] * scale_factor
+        )
+        prediction_input["n_chains_crosslinks"] = int(
+            prediction_input["n_chains_crosslinks"] * scale_factor
+        )
 
     universe_generator = prepare_structure_generation(
         params=prediction_input_to_parameters(prediction_input),

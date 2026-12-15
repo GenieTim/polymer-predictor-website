@@ -66,7 +66,7 @@ def predict_normal_mode_results(prediction_input_dict: dict) -> dict:
     Compute ANT data for given parameters.
     """
     prediction_input_dict = parse_quantities_from_js(prediction_input_dict)
-    max_n_beads = 5e3
+    max_n_beads = 2e4
 
     # scale system down if too large
     n_total_beads = prediction_input_dict["n_beads_total"]

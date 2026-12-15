@@ -72,8 +72,8 @@
   // Metadata
   let description = $state("");
 
-  // Derived chain counts from b2 fraction (keep total constant like original JS: 1e4)
-  const TOTAL_CHAINS = 10000;
+  // Derived chain counts from b2 fraction
+  const TOTAL_CHAINS = 25000;
   function computeChainNumbers(b2: number) {
     if (b2 <= 0)
       return {

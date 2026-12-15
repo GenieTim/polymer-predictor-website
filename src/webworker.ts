@@ -28,7 +28,7 @@ async function initializeWorker(pyodide: any) {
         "pint",
         "click",
         "termcolor",
-        "pylimer-tools>=0.8.0",
+        "pylimer-tools>=0.9.0",
       ]);
 
       // Pre-import core modules and C++ extensions during background warmup
