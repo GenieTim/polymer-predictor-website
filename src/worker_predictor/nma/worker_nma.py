@@ -118,6 +118,8 @@ def predict_normal_mode_results(prediction_input_dict: dict) -> dict:
         "frequencies": frequencies,
         "storage_modulus": storage_modulus,
         "loss_modulus": loss_modulus,
+        # total number of beads (incl. soluble/solvent), i.e. V = n_beads / bead_density
+        "n_beads": universe.get_nr_of_atoms(),
     }
 
 
@@ -138,4 +140,5 @@ results = predict_normal_mode_results(input_data)
     "frequencies": results["frequencies"].tolist(),
     "g_prime": results["storage_modulus"].tolist(),
     "g_double_prime": results["loss_modulus"].tolist(),
+    "n_beads": int(results["n_beads"]),
 }  # pyright: ignore[reportUnusedExpression]

@@ -146,42 +146,12 @@
   let nnLoading = $state(false);
   let nnError = $state<string | null>(null);
 
+  // Incremented on every Predict; samples of older runs are discarded
+  let antRun = 0;
+
   // Progress tracking
   let progressValue = $state(0);
   let isAnyLoading = $derived(antLoading || mmtLoading || nmaLoading || nnLoading);
-
-  function computeAntAggregate(samples: ModulusPredictionOutput[]) {
-    if (!samples.length) return null;
-    console.log("Got ", samples);
-    function mean(vals: number[]) {
-      return vals.reduce((a, b) => a + b, 0) / vals.length;
-    }
-    function std(vals: number[]) {
-      if (vals.length < 2) return 0;
-      const m = mean(vals);
-      const v = vals.reduce((s, x) => s + (x - m) ** 2, 0) / (vals.length - 1);
-      return Math.sqrt(v);
-    }
-    const phantomVals = samples.map((s) => s.phantom_modulus.scalar);
-    const entangledVals = samples.map((s) => s.entanglement_modulus.scalar);
-    const eqVals = samples.map(
-      (s) => s.phantom_modulus.scalar + s.entanglement_modulus.scalar
-    );
-    const w_solubleVals = samples.map((s) => s.w_soluble.scalar);
-    const w_danglingVals = samples.map((s) => s.w_dangling.scalar);
-    return {
-      n: samples.length,
-      phantom_mean: mean(phantomVals),
-      phantom_std: std(phantomVals),
-      entangled_mean: mean(entangledVals),
-      entangled_std: std(entangledVals),
-      eq_mean: mean(eqVals),
-      eq_std: std(eqVals),
-      w_soluble_mean: mean(w_solubleVals),
-      w_dangling_mean: mean(w_danglingVals),
-      w_backbone_mean: 1 - mean(w_solubleVals) - mean(w_danglingVals),
-    };
-  }
 
   let predictionInput: PredictionInput = $derived.by(() => {
     // Build quantity helper
@@ -286,8 +256,10 @@
 
   async function runANTSample(input: PredictionInput) {
     antPredictor ||= new ANTPredictor();
+    const run = antRun;
     try {
       const sample = await antPredictor.predict(input);
+      if (run !== antRun) return;
       if (sample.hasOwnProperty("error")) {
         console.error("Error occurred while predicting ANT sample:", sample);
         throw new Error(`ANT prediction failed: ${(sample as any).error}`);
@@ -296,6 +268,7 @@
         antSamples = [...antSamples, sample];
       }
     } catch (error) {
+      if (run !== antRun) return;
       console.error("Error occurred while predicting ANT sample:", error);
       throw error; // Re-throw to be caught by caller
     }
@@ -304,17 +277,18 @@
   async function runMultipleANTSamples(input: PredictionInput) {
     antLoading = true;
     antError = null;
-    const initialSampleCount = antSamples.length;
+    const run = antRun;
 
     try {
       // Run multiple samples in parallel
       const promises = Array.from({ length: n_rep_ANT }, () =>
         runANTSample(input).finally(() => {
-          incrementProgress();
+          if (run === antRun) incrementProgress();
         })
       );
       await Promise.all(promises);
     } catch (error) {
+      if (run !== antRun) return;
       antError =
         error instanceof Error ? error.message : "An unexpected error occurred";
       console.error(
@@ -322,7 +296,7 @@
         error
       );
     } finally {
-      antLoading = false;
+      if (run === antRun) antLoading = false;
     }
   }
 
@@ -344,6 +318,7 @@
 
     // Reset progress
     progressValue = 0;
+    antRun++;
     antSamples = [];
     mmtResult = null;
     nmaResult = null;
@@ -363,6 +338,8 @@
     if (dirty) return; // avoid refining outdated input
 
     // Set loading state for progress tracking
+    const run = antRun;
+    antError = null;
     antLoading = true;
     progressValue = 0; // Reset progress for single refinement
 
@@ -372,8 +349,10 @@
       antError =
         error instanceof Error ? error.message : "An unexpected error occurred";
     } finally {
-      antLoading = false;
-      progressValue = 100; // Complete the progress for single operation
+      if (run === antRun) {
+        antLoading = false;
+        progressValue = 100; // Complete the progress for single operation
+      }
     }
   }
 
@@ -408,8 +387,6 @@
   let n_beads_zerofunctional = $derived(
     Math.round(mw_zerofunctional / bead_mass)
   );
-  // Aggregate ANT samples -> mean & (sample std as error)
-  let antAggregate = $derived(computeAntAggregate(antSamples));
 </script>
 
 <div class="container">
@@ -665,19 +642,6 @@
         <hr />
         <div class="d-flex align-items-center gap-2">
           <button type="submit" class="btn btn-primary btn-lg">Predict</button>
-          <button
-            type="button"
-            class="btn btn-outline-secondary"
-            disabled={!antAggregate || dirty}
-            onclick={refineANT}>Refine ANT</button
-          >
-          {#if antAggregate}
-            <small class={dirty ? "text-warning" : "text-muted"}
-              >{dirty
-                ? "Input changed – re-run Predict"
-                : `ANT samples: ${antAggregate.n}`}</small
-            >
-          {/if}
         </div>
       </form>
     </div>
@@ -720,6 +684,7 @@
           loading={antLoading}
           {dirty}
           error={antError}
+          onRefine={refineANT}
         />
 
         <!-- MMT Results -->
@@ -757,8 +722,5 @@
   }
   form h3 {
     margin-top: 1.5rem;
-  }
-  .btn + .btn {
-    margin-left: 0.5rem;
   }
 </style>

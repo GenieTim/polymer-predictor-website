@@ -26,6 +26,22 @@
   emptyText="Neural Network result will appear here."
   hasResult={!!result}
 >
+  {#snippet info()}
+    <p>
+      A neural network trained on force-balance (ANT) results for a large set of
+      simulated networks. It returns an estimate almost instantly, but only
+      within the range of polymers and compositions it was trained on;
+      outside that range, prefer the ANT estimate.
+    </p>
+    <p>
+      Training data computed with
+      <a href="https://github.com/GenieTim/pylimer-tools" target="_blank" rel="noopener">pylimer-tools</a>;
+      method:
+      <a href="https://doi.org/10.1021/acspolymersau.5c00036" target="_blank" rel="noopener"
+        >Bernhard &amp; Gusev, ACS Polymers Au (2025)</a
+      >.
+    </p>
+  {/snippet}
   {#if result}
     <!-- Primary result -->
     <div class="text-center p-3 bg-info text-white rounded mb-3">

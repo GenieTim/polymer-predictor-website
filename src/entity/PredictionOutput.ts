@@ -19,4 +19,14 @@ export class DynamicModulusPredictorOutput {
   frequencies!: number[];
   g_prime!: number[];
   g_double_prime!: number[];
+  /**
+   * Number of beads in the simulated network. The moduli above are in
+   * reduced units (sum over normal modes); multiplying by k_B T / V with
+   * V = n_beads / bead_density yields physical units.
+   */
+  n_beads!: number;
+  /** k_B T / V in MPa, i.e. the factor converting g_prime/g_double_prime to MPa. */
+  modulus_scale_mpa!: number;
+  /** Name of the polymer preset the result was computed for. */
+  polymer_name!: string;
 }

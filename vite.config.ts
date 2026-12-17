@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { generateIconsPlugin } from './scripts/generate-icons.ts'
 
 // Adjust the base path for GitHub Pages deployments. When served from
 // https://<user>.github.io/<repo>/ assets need the repo sub-path.
@@ -8,7 +9,7 @@ const repoName = 'polymer-predictor-website'
 const isCI = process.env.GITHUB_ACTIONS === 'true'
 
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte(), generateIconsPlugin()],
   base: isCI ? `/${repoName}/` : '/',
   server: {
     headers: {

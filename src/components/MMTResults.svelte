@@ -28,6 +28,21 @@
   emptyText="MMT result will appear here."
   hasResult={!!result}
 >
+  {#snippet info()}
+    <p>
+      Analytical estimate from the Miller–Macosko theory (MMT), a mean-field
+      branching theory that derives the network structure from the
+      stoichiometry and conversion alone. It neglects loops, and the
+      entanglement contribution is an additional approximation, so it is
+      fastest but least reliable for imperfect networks.
+    </p>
+    <p>
+      Reference:
+      <a href="https://doi.org/10.1021/acs.macromol.3c02544" target="_blank" rel="noopener"
+        >Macromolecules (2024), doi:10.1021/acs.macromol.3c02544</a
+      >.
+    </p>
+  {/snippet}
   {#if result}
     {#if !predictionInput.is_mmtable()}
       <div class="alert alert-warning">
