@@ -66,7 +66,7 @@ def predict_normal_mode_results(prediction_input_dict: dict) -> dict:
     Compute ANT data for given parameters.
     """
     prediction_input_dict = parse_quantities_from_js(prediction_input_dict)
-    max_n_beads = 2e4
+    max_n_beads = 5e4
 
     # scale system down if too large
     n_total_beads = prediction_input_dict["n_beads_total"]
@@ -110,12 +110,19 @@ def predict_normal_mode_results(prediction_input_dict: dict) -> dict:
         spring_to=edges["edge_to"],
     )
 
-    spectrum = nma.solve_approx(HybridConfig())
+    # 30 exact low modes (default: 100) are about twice as fast and stay within
+    # a few percent of a higher-resolution reference, also near the gel point
+    spectrum = nma.solve_approx(HybridConfig(num_exact_low_modes=30))
 
     frequencies = np.logspace(-5, 5, num=1000)
     storage_modulus, loss_modulus = spectrum.moduli(frequencies)
+    # relaxation modulus, in units of the Langevin time and k_B T / V
+    times = np.logspace(-5, 5, num=1000)
+    relaxation_modulus = spectrum.stress_autocorrelation(times)
     return {
         "frequencies": frequencies,
+        "times": times,
+        "relaxation_modulus": relaxation_modulus,
         "storage_modulus": storage_modulus,
         "loss_modulus": loss_modulus,
         # total number of beads (incl. soluble/solvent), i.e. V = n_beads / bead_density
@@ -140,5 +147,7 @@ results = predict_normal_mode_results(input_data)
     "frequencies": results["frequencies"].tolist(),
     "g_prime": results["storage_modulus"].tolist(),
     "g_double_prime": results["loss_modulus"].tolist(),
+    "times": results["times"].tolist(),
+    "g_t": results["relaxation_modulus"].tolist(),
     "n_beads": int(results["n_beads"]),
 }  # pyright: ignore[reportUnusedExpression]

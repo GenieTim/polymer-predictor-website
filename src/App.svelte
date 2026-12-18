@@ -35,7 +35,9 @@
   const polymerPresets: PolymerPreset[] = Object.values(polymerPresetsDict);
   // Helper to ensure numbers comply with input step (e.g. 0.0001)
   function roundToStep(value: number, step = 0.0001) {
-    return Math.round(value / step) * step;
+    // toFixed avoids floating point artifacts like 7.875800000000001
+    const decimals = Math.max(0, Math.ceil(-Math.log10(step)));
+    return Number((Math.round(value / step) * step).toFixed(decimals));
   }
 
   // Selected polymer
@@ -112,9 +114,12 @@
   });
 
   function toStep(value: number, step: number, dir: "up" | "down") {
-    return dir === "up"
-      ? Math.ceil(value / step) * step
-      : Math.floor(value / step) * step;
+    // Snap away float noise first (e.g. 0.95/0.01 = 95.00000000000001),
+    // otherwise ceil/floor land one step off.
+    const decimals = Math.max(0, Math.ceil(-Math.log10(step)));
+    const q = Number((value / step).toFixed(8));
+    const steps = dir === "up" ? Math.ceil(q) : Math.floor(q);
+    return Number((steps * step).toFixed(decimals));
   }
   function clamp(v: number, min: number, max: number) {
     return Math.min(Math.max(v, min), max);
@@ -376,7 +381,10 @@
   
   // Clamp crosslink_conversion when pMin/pMax change
   $effect(() => {
-    crosslink_conversion = clamp(crosslink_conversion, pMin, pMax);
+    crosslink_conversion = roundToStep(
+      clamp(crosslink_conversion, pMin, pMax),
+      0.01
+    );
   });
   
   // Convert molecular weights to bead numbers
@@ -548,7 +556,7 @@
             >M<sub>w</sub><sup>B<sub>2</sub></sup> [kg/mol]
             <input
               type="number"
-              step="0.0001"
+              step="any"
               min="0.1"
               bind:value={mw_bifunctional}
               class="form-control"
@@ -560,7 +568,7 @@
             >M<sub>w</sub><sup>B<sub>1</sub></sup> [kg/mol]
             <input
               type="number"
-              step="0.0001"
+              step="any"
               min="0"
               bind:value={mw_monofunctional}
               class="form-control"
@@ -572,7 +580,7 @@
             >M<sub>w</sub><sup>X</sup> [kg/mol]
             <input
               type="number"
-              step="0.0001"
+              step="any"
               min="0.1"
               bind:value={mw_xlinks}
               class="form-control"

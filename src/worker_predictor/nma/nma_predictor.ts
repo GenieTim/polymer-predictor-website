@@ -40,6 +40,8 @@ export class NMAPredictor {
       res.frequencies = result.frequencies;
       res.g_prime = result.g_prime;
       res.g_double_prime = result.g_double_prime;
+      res.times = result.times;
+      res.g_t = result.g_t;
       res.n_beads = result.n_beads;
       res.polymer_name = input.polymer_name;
       res.modulus_scale_mpa = computeModulusScaleMPa(input, result.n_beads);

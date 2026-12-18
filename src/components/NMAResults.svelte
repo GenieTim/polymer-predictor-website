@@ -75,12 +75,13 @@
     hasPhysicalModulus ? "Modulus [MPa]" : "Reduced modulus G·V/(k_B T) [–]"
   );
 
-  function toPoints(values: number[]) {
-    if (!result) return [];
-    const xFactor = hasPhysicalTime ? 1 / (langevinTimePs! * 1e-12) : 1;
-    const yFactor = (hasPhysicalModulus ? result.modulus_scale_mpa : 1) * (stressFactor ?? 1);
+  let modulusFactor = $derived(
+    (hasPhysicalModulus ? result!.modulus_scale_mpa : 1) * (stressFactor ?? 1)
+  );
+
+  function toPoints(xs: number[], values: number[], xFactor: number) {
     return values
-      .map((v, i) => ({ x: result!.frequencies[i] * xFactor, y: v * yFactor }))
+      .map((v, i) => ({ x: xs[i] * xFactor, y: v * modulusFactor }))
       .filter((p) => p.x > 0 && p.y > 0 && Number.isFinite(p.x) && Number.isFinite(p.y))
       .sort((a, b) => a.x - b.x);
   }
@@ -95,8 +96,20 @@
     resetFrequencyLimits();
   }
 
-  let storageData = $derived(result ? toPoints(result.g_prime) : []);
-  let lossData = $derived(result ? toPoints(result.g_double_prime) : []);
+  let frequencyFactor = $derived(hasPhysicalTime ? 1 / (langevinTimePs! * 1e-12) : 1);
+  let storageData = $derived(
+    result ? toPoints(result.frequencies, result.g_prime, frequencyFactor) : []
+  );
+  let lossData = $derived(
+    result ? toPoints(result.frequencies, result.g_double_prime, frequencyFactor) : []
+  );
+  // G(t) decays exponentially past the slowest mode; cut the tail to keep the axis readable
+  let relaxationData = $derived.by(() => {
+    if (!result) return [];
+    const points = toPoints(result.times, result.g_t, 1 / frequencyFactor);
+    const floor = (points[0]?.y ?? 0) * 1e-6;
+    return points.filter((p) => p.y >= floor);
+  });
 
   const SUPERSCRIPT: Record<string, string> = {
     "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴",
@@ -116,13 +129,64 @@
   }
 
   let chartCanvas = $state<HTMLCanvasElement | undefined>();
+  let relaxationCanvas = $state<HTMLCanvasElement | undefined>();
   let chart: Chart | null = null;
+  let relaxationChart: Chart | null = null;
 
   function setLimit(axis: { min?: number; max?: number }, min: number | null, max: number | null) {
     if (min != null && min > 0) axis.min = min;
     else delete axis.min;
     if (max != null && max > 0) axis.max = max;
     else delete axis.max;
+  }
+
+  /** A log-log line chart with one dataset per series. */
+  function createChart(
+    canvas: HTMLCanvasElement,
+    xSymbol: string,
+    series: { label: string; color: string }[]
+  ) {
+    return new Chart(canvas, {
+      type: "line",
+      data: {
+        datasets: series.map(({ label, color }) => ({
+          label,
+          data: [],
+          backgroundColor: color,
+          borderColor: color,
+          pointRadius: 0,
+          fill: false,
+        })),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "nearest", axis: "x", intersect: false },
+        plugins: {
+          tooltip: {
+            callbacks: {
+              title: (items) =>
+                items.length ? `${xSymbol} = ${Number(items[0].parsed.x).toExponential(2)}` : "",
+              label: (item) =>
+                `${item.dataset.label}: ${Number(item.parsed.y).toExponential(2)}`,
+            },
+          },
+        },
+        scales: {
+          x: {
+            type: "logarithmic",
+            title: { display: true, text: "" },
+            ticks: { callback: decadeTick, autoSkip: false, maxRotation: 0 },
+          },
+          y: {
+            type: "logarithmic",
+            title: { display: true, text: "" },
+            ticks: { callback: decadeTick, autoSkip: false },
+          },
+        },
+      },
+    });
   }
 
   $effect(() => {
@@ -134,59 +198,10 @@
     if (!chartCanvas || !result) return;
 
     untrack(() => {
-      if (!chart) {
-        chart = new Chart(chartCanvas!, {
-          type: "line",
-          data: {
-            datasets: [
-              {
-                label: "Storage modulus G′",
-                data: [],
-                backgroundColor: "#1f77b4",
-                borderColor: "#1f77b4",
-                pointRadius: 0,
-                fill: false,
-              },
-              {
-                label: "Loss modulus G″",
-                data: [],
-                backgroundColor: "#ff7f0e",
-                borderColor: "#ff7f0e",
-                pointRadius: 0,
-                fill: false,
-              },
-            ],
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            animation: false,
-            interaction: { mode: "nearest", axis: "x", intersect: false },
-            plugins: {
-              tooltip: {
-                callbacks: {
-                  title: (items) =>
-                    items.length ? `ω = ${Number(items[0].parsed.x).toExponential(2)}` : "",
-                  label: (item) =>
-                    `${item.dataset.label}: ${Number(item.parsed.y).toExponential(2)}`,
-                },
-              },
-            },
-            scales: {
-              x: {
-                type: "logarithmic",
-                title: { display: true, text: "" },
-                ticks: { callback: decadeTick, autoSkip: false, maxRotation: 0 },
-              },
-              y: {
-                type: "logarithmic",
-                title: { display: true, text: "" },
-                ticks: { callback: decadeTick, autoSkip: false },
-              },
-            },
-          },
-        });
-      }
+      chart ||= createChart(chartCanvas!, "ω", [
+        { label: "Storage modulus G′", color: "#1f77b4" },
+        { label: "Loss modulus G″", color: "#ff7f0e" },
+      ]);
       chart.data.datasets[0].data = s;
       chart.data.datasets[1].data = l;
       const scales = chart.options.scales as any;
@@ -198,15 +213,40 @@
     });
   });
 
-  // Chart must be re-created if the canvas is replaced (e.g. after an error/loading state)
+  $effect(() => {
+    // dependencies
+    const data = relaxationData;
+    const labels = [hasPhysicalTime ? "Time t [s]" : "Reduced time t·k/ζ [–]", yLabel];
+    if (!relaxationCanvas || !result) return;
+
+    untrack(() => {
+      relaxationChart ||= createChart(relaxationCanvas!, "t", [
+        { label: "Relaxation modulus G(t)", color: "#2ca02c" },
+      ]);
+      relaxationChart.data.datasets[0].data = data;
+      const scales = relaxationChart.options.scales as any;
+      scales.x.title.text = labels[0];
+      scales.y.title.text = labels[1];
+      relaxationChart.update();
+    });
+  });
+
+  // Charts must be re-created if a canvas is replaced (e.g. after an error/loading state)
   $effect(() => {
     if (!chartCanvas && chart) {
       chart.destroy();
       chart = null;
     }
+    if (!relaxationCanvas && relaxationChart) {
+      relaxationChart.destroy();
+      relaxationChart = null;
+    }
   });
 
-  onDestroy(() => chart?.destroy());
+  onDestroy(() => {
+    chart?.destroy();
+    relaxationChart?.destroy();
+  });
 </script>
 
 <BaseResultCard
@@ -224,7 +264,8 @@
       The linear viscoelastic response of the generated network (without
       entanglements), modelled as beads connected by Gaussian springs that
       relax in a viscous medium. The storage (G′) and loss (G″) moduli follow
-      from the eigenvalues of the network's connectivity matrix.
+      from the eigenvalues of the network's connectivity matrix, as does the
+      relaxation modulus G(t).
     </p>
     <p>
       <strong>Units.</strong> The model only knows the network topology, so it
@@ -241,7 +282,7 @@
         The time scale ζ/k is a free parameter of the model and has to be
         fitted to experiment or MD simulations. For PDMS, ζ/k ≈ 432 ps was
         obtained by mapping onto MD simulations and is pre-filled; for other
-        polymers the frequency stays in reduced units unless you enter a value.
+        polymers frequency and time stay in reduced units unless you enter a value.
       </li>
     </ul>
     <p>
@@ -273,7 +314,7 @@
             <button
               type="button"
               class="btn btn-outline-secondary"
-              title="Show frequency in reduced units"
+              title="Show frequency and time in reduced units"
               onclick={() => setLangevinTime(null)}>Clear</button
             >
           {:else if knownLangevinTime}
@@ -289,9 +330,9 @@
           {#if knownLangevinTime && langevinTimePs === knownLangevinTime}
             Estimate for {result.polymer_name} from MD (Gusev &amp; Bernhard 2024).
           {:else if !hasPhysicalTime && knownLangevinTime}
-            Frequency is shown in reduced units.
+            Frequency and time are shown in reduced units.
           {:else if !hasPhysicalTime}
-            Not known for {result.polymer_name}; enter a value to get ω in rad/s.
+            Not known for {result.polymer_name}; enter a value to get ω in rad/s and t in s.
           {:else}
             Custom value.
           {/if}
@@ -321,7 +362,7 @@
     </div>
 
     <details class="mb-3">
-      <summary class="small text-muted">Axis limits</summary>
+      <summary class="small text-muted">Axis limits (G′, G″)</summary>
       <div class="row g-2 mt-1">
         <div class="col-3">
           <label for="nma-xmin" class="form-label small mb-1">ω min</label>
@@ -347,6 +388,10 @@
 
     <div class="chart-container">
       <canvas bind:this={chartCanvas}></canvas>
+    </div>
+
+    <div class="chart-container mt-4">
+      <canvas bind:this={relaxationCanvas}></canvas>
     </div>
   {/if}
 </BaseResultCard>

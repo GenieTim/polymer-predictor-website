@@ -19,6 +19,10 @@ export class DynamicModulusPredictorOutput {
   frequencies!: number[];
   g_prime!: number[];
   g_double_prime!: number[];
+  /** Times in units of the Langevin time ζ/k. */
+  times!: number[];
+  /** Relaxation modulus G(t) at `times`, in the same reduced units as g_prime. */
+  g_t!: number[];
   /**
    * Number of beads in the simulated network. The moduli above are in
    * reduced units (sum over normal modes); multiplying by k_B T / V with
