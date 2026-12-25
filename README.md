@@ -18,7 +18,7 @@ The following information is for developers who want to build/modify/run/host th
 
 ### Prerequisites
 
-- Node.js 18 or higher
+- Node.js 22.22.2 or higher (22.x, 24.x or 26.x)
 - Modern browser with WebAssembly support
 
 ### Installation
