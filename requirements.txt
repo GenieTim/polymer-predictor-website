@@ -1,5 +1,5 @@
 Django>=6.1.4
-django-pint>=0.7.3
+django-pint>=1.1.0
 gunicorn
 whitenoise
 psycopg2-binary
