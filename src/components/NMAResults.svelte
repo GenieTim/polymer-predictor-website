@@ -130,8 +130,8 @@
 
   let chartCanvas = $state<HTMLCanvasElement | undefined>();
   let relaxationCanvas = $state<HTMLCanvasElement | undefined>();
-  let chart: Chart | null = null;
-  let relaxationChart: Chart | null = null;
+  let chart: Chart<"line"> | null = null;
+  let relaxationChart: Chart<"line"> | null = null;
 
   function setLimit(axis: { min?: number; max?: number }, min: number | null, max: number | null) {
     if (min != null && min > 0) axis.min = min;
