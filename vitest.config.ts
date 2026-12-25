@@ -19,6 +19,8 @@ export default defineConfig({
     },
   },
   resolve: {
+    // Use Svelte's client build, so that components can be mounted in tests
+    conditions: ['browser'],
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
     },
