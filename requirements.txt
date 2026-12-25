@@ -5,5 +5,5 @@ whitenoise
 psycopg2-binary
 python-decouple
 termcolor>=3.4.0
-torch>=2.7.0
+torch>=2.16.0
 python-dotenv>=1.2.4
