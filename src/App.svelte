@@ -390,11 +390,23 @@
   // Convert molecular weights to bead numbers
   let n_beads_bifunctional = $derived(Math.round(mw_bifunctional / bead_mass));
   let n_beads_monofunctional = $derived(
-    Math.round(mw_monofunctional / bead_mass)
+    n_monofunctional_chains > 0 ? Math.round(mw_monofunctional / bead_mass) : 0
   );
   let n_beads_zerofunctional = $derived(
     Math.round(mw_zerofunctional / bead_mass)
   );
+
+  // Chains need at least one bead to be simulated. Raise the visible inputs,
+  // so that the prediction matches what the form shows. Called on change
+  // rather than on input, to not interfere with typing.
+  function ensureMinimumChainWeights() {
+    if (n_bifunctional_chains > 0 && n_beads_bifunctional < 1) {
+      mw_bifunctional = roundToStep(bead_mass);
+    }
+    if (n_monofunctional_chains > 0 && n_beads_monofunctional < 1) {
+      mw_monofunctional = roundToStep(bead_mass);
+    }
+  }
 </script>
 
 <div class="container">
@@ -416,6 +428,7 @@
                 /* update dependent defaults */
                 mw_bifunctional = roundToStep(30 * selectedPolymer.bead_mass);
                 mw_xlinks = roundToStep(1 * selectedPolymer.bead_mass);
+                ensureMinimumChainWeights();
               }}
             >
               {#each polymerPresets as p}
@@ -549,6 +562,7 @@
               bind:value={b2_molar_fraction}
               class="form-control"
               oninput={markDirty}
+              onchange={ensureMinimumChainWeights}
               title="Molar fraction of bifunctional chains in the polymer mixture"
             />
           </label>
@@ -557,11 +571,12 @@
             <input
               type="number"
               step="any"
-              min="0.1"
+              min="0"
               bind:value={mw_bifunctional}
               class="form-control"
               oninput={markDirty}
-              title="Molecular weight of bifunctional chains"
+              onchange={ensureMinimumChainWeights}
+              title="Molecular weight of bifunctional chains; at least one bead if there are any"
             />
           </label>
           <label class="w-100"
@@ -573,7 +588,8 @@
               bind:value={mw_monofunctional}
               class="form-control"
               oninput={markDirty}
-              title="Molecular weight of monofunctional chains"
+              onchange={ensureMinimumChainWeights}
+              title="Molecular weight of monofunctional chains; at least one bead if there are any"
             />
           </label>
           <label class="w-100"
