@@ -429,6 +429,59 @@ print(json.dumps(result))
     });
   });
 
+  describe('Python comparison with monofunctional chains', () => {
+    const pythonAvailable = isPythonAvailable();
+    const cases = [
+      { r: 1.0, p: 0.95, f: 4, b2: 1.0, wBifunctional: 1.0 },
+      { r: 1.0, p: 0.95, f: 4, b2: 0.8, wBifunctional: 0.86 },
+      { r: 0.95, p: 0.9, f: 4, b2: 0.7, wBifunctional: 0.6 },
+      { r: 1.0, p: 0.92, f: 3, b2: 0.75, wBifunctional: undefined },
+    ];
+
+    it.skipIf(!pythonAvailable).each(cases)(
+      'should match the moduli for $r, $p, $f, $b2, $wBifunctional',
+      ({ r, p, f, b2, wBifunctional }) => {
+        const moduli = computeModulusDecomposition(
+          r, p, f, Qty(1e26, '1/m3'), Qty(298.15, 'tempK'), Qty(0.2, 'MPa'), b2, wBifunctional
+        ).map((g) => g.to('MPa').scalar);
+        const expected = runPython(`
+import json
+from pint import UnitRegistry
+from pylimer_tools.calc.miller_macosko_theory import compute_modulus_decomposition
+
+ureg = UnitRegistry()
+result = compute_modulus_decomposition(
+    ureg=ureg, r=${r}, p=${p}, f=${f}, b2=${b2}, w_bifunctional=${wBifunctional ?? 'None'},
+    nu=ureg.Quantity(1e26, '1/m^3'), temperature=ureg.Quantity(298.15, 'K'), g_e_1=ureg.Quantity(0.2, 'MPa'),
+)
+print(json.dumps([g.to('MPa').magnitude for g in result]))
+`);
+        expect(moduli).toHaveLength(expected.length);
+        moduli.forEach((g, i) => expect(g / expected[i]).toBeCloseTo(1, 6));
+      }
+    );
+
+    it.skipIf(!pythonAvailable)('should match the weight fractions for b2 < 1', () => {
+      const [alpha, beta] = computeMillerMacoskoProbabilities(1.0, 0.95, 4, 0.8);
+      const functionalities = { 1: 2, 2: 4, 4: 1 };
+      const weights = { 1: 0.8, 2: 0.05, 4: 0.15 };
+      const [soluble, dangling, backbone] = runPython(`
+import json
+from pylimer_tools.calc import miller_macosko_theory as mmt
+
+args = dict(functionality_per_type={1: 2, 2: 4, 4: 1}, weight_fractions={1: 0.8, 2: 0.05, 4: 0.15}, crosslinker_type=2, r=1.0, p=0.95, b2=0.8)
+print(json.dumps([
+    mmt.compute_weight_fraction_of_soluble_material(**args),
+    mmt.compute_weight_fraction_of_dangling_chains(**args),
+    mmt.compute_weight_fraction_of_backbone(**args),
+]))
+`);
+      expect(computeWeightFractionSolubleMaterial(functionalities, weights, alpha, beta)).toBeCloseTo(soluble, 8);
+      expect(computeWeightFractionDanglingChains(functionalities, weights, alpha, beta)).toBeCloseTo(dangling, 8);
+      expect(computeWeightFractionBackbone(functionalities, weights, alpha, beta)).toBeCloseTo(backbone, 8);
+    });
+  });
+
   describe('Full MMT Predictor Integration', () => {
     it('should produce reasonable results for a typical PDMS system', async () => {
       const input = new PredictionInput({

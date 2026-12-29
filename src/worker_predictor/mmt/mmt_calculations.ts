@@ -81,14 +81,19 @@ export function computeMillerMacoskoProbabilities(
 }
 
 /**
- * Compute the Langley trapping factor T_e
+ * Compute the Langley trapping factor T_e = [w_B2 * (1 - P(F_B^out))^2]^2
  *
  * @param beta P(F_B^out)
+ * @param wBifunctional The weight fraction of bifunctional strands among all strands.
+ *   Entanglements with monofunctional strands are never trapped.
  * @returns The Langley trapping factor
  */
-export function computeTrappingFactor(beta: number): number {
+export function computeTrappingFactor(
+  beta: number,
+  wBifunctional: number = 1.0
+): number {
   // for long B2s reacting with small A_fs
-  return (1 - beta) ** 4;
+  return (wBifunctional * (1 - beta) ** 2) ** 2;
 }
 
 /**
@@ -280,10 +285,12 @@ export function computeWeightFractionBackbone(
       wElastic +=
         weightFraction * computeProbabilityEffectiveBifunctional(beta);
     } else if (functionality >= 3) {
-      // Crosslinkers - sum over all effective degrees
+      // Crosslinkers - sum over all effective degrees; the mass of a crosslinker
+      // is assumed to be in its arms, of which m out of f are effective
       for (let m = 2; m <= functionality; m++) {
         wElastic +=
           weightFraction *
+          (m / functionality) *
           computeProbabilityEffectiveCrosslink(functionality, m, alpha);
       }
     }
@@ -385,10 +392,15 @@ export function computeJunctionModulus(
  *
  * @param ge1 The melt entanglement modulus G_e(1) = k_B T * epsilon_e
  * @param beta P(F_B^out)
+ * @param wBifunctional The weight fraction of bifunctional strands among all strands
  * @returns T_e * G_e(1) (as Qty)
  */
-export function computeEntanglementModulus(ge1: Qty, beta: number): Qty {
-  const trappingFactor = computeTrappingFactor(beta);
+export function computeEntanglementModulus(
+  ge1: Qty,
+  beta: number,
+  wBifunctional: number = 1.0
+): Qty {
+  const trappingFactor = computeTrappingFactor(beta, wBifunctional);
   return ge1.mul(trappingFactor);
 }
 
@@ -398,10 +410,12 @@ export function computeEntanglementModulus(ge1: Qty, beta: number): Qty {
  * @param r The stoichiometric imbalance
  * @param p The extent of reaction
  * @param f The functionality of the crosslinker
- * @param nu The strand number density (nr of strands per volume) (as Qty)
+ * @param nu The number density of reactive strands, [B_2]_0 + [B_1]_0 (as Qty)
  * @param temperature The temperature (as Qty)
  * @param ge1 The melt entanglement modulus (as Qty)
- * @param b2 The fraction of bifunctional chains
+ * @param b2 The mole fraction of reactive sites in B2 among all reactive strand sites
+ * @param wBifunctional The weight fraction of bifunctional strands among all strands;
+ *   defaults to that of strands of equal molar mass
  * @returns [G_MMT_phantom, G_MMT_entanglement, G_ANM, G_PNM] all as Qty
  */
 export function computeModulusDecomposition(
@@ -411,7 +425,8 @@ export function computeModulusDecomposition(
   nu: Qty,
   temperature: Qty,
   ge1: Qty,
-  b2: number = 1.0
+  b2: number = 1.0,
+  wBifunctional: number = b2 / (2 - b2)
 ): [Qty, Qty, Qty, Qty] {
   const [alpha, beta] = computeMillerMacoskoProbabilities(r, p, f, b2);
 
@@ -422,11 +437,12 @@ export function computeModulusDecomposition(
   // k_B * T * nu
   const kbTNu = KB * T * nuVal;
 
-  // ANM (affine)
-  const gAnm = Qty(kbTNu, "Pa");
+  // ANM (affine); only the bifunctional strands can bear load
+  const kbTNuBifunctional = (b2 / (2 - b2)) * kbTNu;
+  const gAnm = Qty(kbTNuBifunctional, "Pa");
 
   // PNM (phantom)
-  const gPnm = Qty((1 - 2 / f) * kbTNu, "Pa");
+  const gPnm = Qty((1 - 2 / f) * kbTNuBifunctional, "Pa");
 
   // MMT phantom part
   let gammaMmtSum = 0.0;
@@ -434,11 +450,17 @@ export function computeModulusDecomposition(
     const prob = computeProbabilityEffectiveCrosslink(f, m, alpha);
     gammaMmtSum += ((m - 2) / 2) * prob;
   }
-  const gammaMmt = ((2 * r * b2) / f) * gammaMmtSum;
+  // nu = [B_2]_0 + [B_1]_0 and b2 = 2[B_2]_0 / (2[B_2]_0 + [B_1]_0), hence
+  // [A_f]_0 = (r / f) * [B]_0 = 2 * r / (f * (2 - b2)) * nu
+  const gammaMmt = ((2 * r) / (f * (2 - b2))) * gammaMmtSum;
   const gMmtPhantom = Qty(gammaMmt * kbTNu, "Pa");
 
   // MMT entanglement part
-  const gMmtEntanglement = computeEntanglementModulus(ge1, beta);
+  const gMmtEntanglement = computeEntanglementModulus(
+    ge1,
+    beta,
+    wBifunctional
+  );
 
   return [gMmtPhantom, gMmtEntanglement, gAnm, gPnm];
 }

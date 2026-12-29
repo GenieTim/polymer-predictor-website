@@ -86,6 +86,13 @@ def predict_mmt_results(prediction_input_dict: dict) -> dict:
         "Mw_eff [kg]": Mw_eff.to("kg").magnitude,
         "MMT nu [nm^-3]": (density / (Mw_eff)).to("nm^-3").magnitude,
     }
+    # entanglements with monofunctional chains are never trapped
+    w_bifunctional = (
+        ((Mw2 * n_chains) / (Mw1 * n_chains_mono + Mw2 * n_chains))
+        .to("dimensionless")
+        .magnitude
+    )
+    data["w_bifunctional"] = w_bifunctional
     try:
         G_MMT_phantom, G_MMT_entanglement, g_anm, g_pnm = compute_modulus_decomposition(
             network=None,
@@ -98,23 +105,13 @@ def predict_mmt_results(prediction_input_dict: dict) -> dict:
             nu=(density / (Mw_eff)),
             ureg=ureg,
             b2=b2,
-            # the correction for monofunctional chains is applied below
-            w_bifunctional=1.0,
+            w_bifunctional=w_bifunctional,
         )
     except ValueError as e:
         warnings.warn(f"Error computing modulus decomposition: {e}")
         return {}
     data["g_phantom"] = G_MMT_phantom.to("MPa").magnitude
-    # TODO: this correction for b2 must be reconsidered
-    b2_entanglement_correction = (
-        ((Mw2 * n_chains) / (Mw1 * n_chains_mono + Mw2 * n_chains))
-        .to("dimensionless")
-        .magnitude
-    )
-    data["Mw b2 entanglement correction"] = b2_entanglement_correction
-    data["g_entangled"] = (
-        G_MMT_entanglement.to("MPa").magnitude * b2_entanglement_correction
-    )
+    data["g_entangled"] = G_MMT_entanglement.to("MPa").magnitude
     data["g_eq"] = data["g_entangled"] + data["g_phantom"]
     data["g_anm"] = g_anm.to("MPa").magnitude
     data["g_pnm"] = g_pnm.to("MPa").magnitude

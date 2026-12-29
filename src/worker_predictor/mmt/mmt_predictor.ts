@@ -56,6 +56,12 @@ export class MMTPredictor implements Predictor {
     // Calculate strand number density
     const nu = density.div(MwEff);
 
+    // Weight fraction of the bifunctional chains among all chains;
+    // entanglements with monofunctional chains are never trapped
+    const wBifunctional = Mw2.mul(nChains)
+      .div(Mw1.mul(nChainsMono).add(Mw2.mul(nChains)))
+      .scalar;
+
     // Compute modulus decomposition
     const [gMmtPhantom, gMmtEntanglement, gAnm, gPnm] = computeModulusDecomposition(
       r,
@@ -64,16 +70,9 @@ export class MMTPredictor implements Predictor {
       nu,
       temperature,
       ge1,
-      b2
+      b2,
+      wBifunctional
     );
-
-    // Calculate b2 entanglement correction
-    const b2EntanglementCorrection = Mw2.mul(nChains)
-      .div(Mw1.mul(nChainsMono).add(Mw2.mul(nChains)))
-      .scalar;
-
-    // Apply correction to entanglement modulus
-    const correctedEntanglementModulus = gMmtEntanglement.mul(b2EntanglementCorrection);
 
     // Calculate weight fractions for MMT
     const nCrosslinks = Math.trunc(((nChains * 2 + nChainsMono) * r) / f);
@@ -114,7 +113,7 @@ export class MMTPredictor implements Predictor {
     // Create output
     const output = new ModulusPredictionOutput();
     output.phantom_modulus = gMmtPhantom.to("MPa");
-    output.entanglement_modulus = correctedEntanglementModulus.to("MPa");
+    output.entanglement_modulus = gMmtEntanglement.to("MPa");
     output.w_soluble = Qty(wSoluble, "");
     output.w_dangling = Qty(wDangling, "");
 
