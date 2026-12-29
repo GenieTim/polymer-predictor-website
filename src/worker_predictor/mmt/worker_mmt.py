@@ -98,6 +98,8 @@ def predict_mmt_results(prediction_input_dict: dict) -> dict:
             nu=(density / (Mw_eff)),
             ureg=ureg,
             b2=b2,
+            # the correction for monofunctional chains is applied below
+            w_bifunctional=1.0,
         )
     except ValueError as e:
         warnings.warn(f"Error computing modulus decomposition: {e}")

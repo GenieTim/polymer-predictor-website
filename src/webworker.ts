@@ -1,5 +1,5 @@
 // @ts-expect-error - Pyodide is loaded from CDN without type declarations
-import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/pyodide.mjs";
+import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
 
 let pyodideReadyPromise = loadPyodide();
 let isInitialized = false;
@@ -28,7 +28,7 @@ async function initializeWorker(pyodide: any) {
         "pint",
         "click",
         "termcolor",
-        "pylimer-tools>=0.9.0",
+        "pylimer-tools>=0.10.0",
       ]);
 
       // Pre-import core modules and C++ extensions during background warmup
