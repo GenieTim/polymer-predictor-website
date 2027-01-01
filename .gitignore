@@ -24,6 +24,7 @@ dist-ssr
 *.sw?
 
 .vite/
+.svelte-kit/
 
 # Python
 __pycache__/

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- All but icon.svg are created by scripts/generate-icons.ts -->
+  <link rel="icon" type="image/svg+xml" href="%sveltekit.assets%/icon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="%sveltekit.assets%/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="%sveltekit.assets%/favicon-16x16.png" />
+  <link rel="shortcut icon" href="%sveltekit.assets%/favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="%sveltekit.assets%/apple-touch-icon.png" />
+  <link rel="manifest" href="%sveltekit.assets%/site.webmanifest" />
+  <meta name="theme-color" content="#145694" />
+  <script>
+    // Apply the color mode before the first paint; ThemeToggle.svelte does the rest
+    (() => {
+      const theme = localStorage.getItem("theme");
+      const isDark = theme === "dark" ||
+        (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.setAttribute("data-bs-theme", isDark ? "dark" : "light");
+    })();
+    // If the scripts cannot be loaded, e.g. offline, or because a deployment
+    // replaced the files the cached page refers to. +layout.svelte sets data-hydrated.
+    addEventListener("unhandledrejection", () => {
+      if (!("hydrated" in document.documentElement.dataset)) {
+        document.getElementById("load-error").hidden = false;
+      }
+    });
+  </script>
+  %sveltekit.head%
+</head>
+
+<body>
+  <div id="load-error" class="alert alert-danger m-3" role="alert" hidden>
+    This page could not be loaded completely. Please reload it to use all features.
+  </div>
+
+  <div style="display: contents">%sveltekit.body%</div>
+
+  <!-- Bootstrap JS bundle with Popper, for the dropdown of ThemeToggle.svelte -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-ndDqU0Gzau9qJ1lfW4pNLlhNTkCfHzAVBReH9diLvGRem5+R9g2FzA8ZGN954O5Q"
+    crossorigin="anonymous"></script>
+</body>
+
+</html>

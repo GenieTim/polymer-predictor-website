@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+
+<!-- Shown if not even +error.svelte can be rendered, e.g. because its scripts cannot be loaded -->
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Error | Polymer Predictor</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: system-ui, sans-serif;
+    }
+
+    body {
+      max-width: 40rem;
+      margin: 4rem auto;
+      padding: 0 1rem;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>This page could not be loaded completely</h1>
+  <p>Please check your internet connection and reload the page.</p>
+  <p><small>%sveltekit.status%: %sveltekit.error.message%</small></p>
+</body>
+
+</html>

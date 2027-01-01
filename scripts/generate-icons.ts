@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
-import type { HtmlTagDescriptor, Plugin, ResolvedConfig } from 'vite';
+import type { Plugin, ResolvedConfig } from 'vite';
 
 interface PngSpec {
   fileName: string;
@@ -112,10 +112,17 @@ function generateAssets(svgPath: string, base: string): Map<string, { content: B
 
 /**
  * Vite plugin that derives all raster favicon PNGs, multi-size favicon.ico,
- * and site.webmanifest from a single SVG source (`public/icon.svg`) during
- * build and serves them on the fly during dev.
+ * and site.webmanifest from a single SVG source (`static/icon.svg`) during
+ * build and serves them on the fly during dev. They are linked in `src/app.html`.
  */
-export function generateIconsPlugin(svgRelativePath = 'public/icon.svg'): Plugin {
+export function generateIconsPlugin({
+  base,
+  svgRelativePath = 'static/icon.svg',
+}: {
+  /** Where the site is served, with trailing slash; Vite's own `base` is managed by SvelteKit. */
+  base: string;
+  svgRelativePath?: string;
+}): Plugin {
   let config: ResolvedConfig;
   let cachedAssets: Map<string, { content: Buffer; mime: string }> | null = null;
   let cachedMtimeMs = -1;
@@ -124,7 +131,7 @@ export function generateIconsPlugin(svgRelativePath = 'public/icon.svg'): Plugin
     const svgPath = path.resolve(config.root, svgRelativePath);
     const stat = fs.statSync(svgPath);
     if (!cachedAssets || stat.mtimeMs !== cachedMtimeMs) {
-      cachedAssets = generateAssets(svgPath, config.base);
+      cachedAssets = generateAssets(svgPath, base);
       cachedMtimeMs = stat.mtimeMs;
     }
     return cachedAssets;
@@ -135,43 +142,9 @@ export function generateIconsPlugin(svgRelativePath = 'public/icon.svg'): Plugin
     configResolved(resolvedConfig) {
       config = resolvedConfig;
     },
-    transformIndexHtml() {
-      const base = config.base;
-      const tags: HtmlTagDescriptor[] = [
-        {
-          tag: 'link',
-          attrs: { rel: 'icon', type: 'image/png', sizes: '32x32', href: `${base}favicon-32x32.png` },
-          injectTo: 'head',
-        },
-        {
-          tag: 'link',
-          attrs: { rel: 'icon', type: 'image/png', sizes: '16x16', href: `${base}favicon-16x16.png` },
-          injectTo: 'head',
-        },
-        {
-          tag: 'link',
-          attrs: { rel: 'shortcut icon', href: `${base}favicon.ico` },
-          injectTo: 'head',
-        },
-        {
-          tag: 'link',
-          attrs: { rel: 'apple-touch-icon', sizes: '180x180', href: `${base}apple-touch-icon.png` },
-          injectTo: 'head',
-        },
-        {
-          tag: 'link',
-          attrs: { rel: 'manifest', href: `${base}site.webmanifest` },
-          injectTo: 'head',
-        },
-        {
-          tag: 'meta',
-          attrs: { name: 'theme-color', content: '#145694' },
-          injectTo: 'head',
-        },
-      ];
-      return tags;
-    },
     generateBundle() {
+      // The output of the server-side build is only used for prerendering
+      if (this.environment.name !== 'client') return;
       const assets = getAssets();
       for (const [fileName, { content }] of assets) {
         this.emitFile({
@@ -188,7 +161,6 @@ export function generateIconsPlugin(svgRelativePath = 'public/icon.svg'): Plugin
           return;
         }
         const urlPath = req.url.split('?')[0] ?? '';
-        const base = config.base;
         const relative = urlPath.startsWith(base) ? urlPath.slice(base.length) : urlPath.replace(/^\//, '');
         const assets = getAssets();
         const asset = assets.get(relative);

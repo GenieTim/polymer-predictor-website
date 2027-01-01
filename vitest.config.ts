@@ -1,9 +1,8 @@
 import { defineConfig } from 'vitest/config';
-import { svelte } from '@sveltejs/vite-plugin-svelte';
-import path from 'path';
+import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [sveltekit()],
   test: {
     globals: true,
     environment: 'jsdom',
@@ -21,8 +20,5 @@ export default defineConfig({
   resolve: {
     // Use Svelte's client build, so that components can be mounted in tests
     conditions: ['browser'],
-    alias: {
-      '@': path.resolve(import.meta.dirname, './src'),
-    },
   },
 });
